@@ -1,12 +1,23 @@
 import { useState, useRef, useCallback } from "react";
 import { Search, X, Upload, Image as ImageIcon, Cpu, Zap, Clock, DollarSign, AlertTriangle, CheckCircle, Wrench } from "lucide-react";
 import { searchDevices, detectDeviceCategory, REPAIR_ISSUES, getRepairEstimate, type DeviceInfo, type RepairEstimate } from "@/data/devices";
+import { useCurrency } from "@/contexts/CurrencyContext";
+
+const ISSUE_SUGGESTIONS = [
+  "Battery issue", "Screen damage", "Charging port issue",
+  "Motherboard problem", "Camera malfunction", "Speaker issue",
+  "Water damage", "Software issue", "Overheating",
+  "Button not working", "Microphone issue", "Bluetooth problem",
+];
 
 export default function DeviceDiagnosis() {
+  const { format } = useCurrency();
   const [deviceInput, setDeviceInput] = useState("");
   const [suggestions, setSuggestions] = useState<DeviceInfo[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const [selectedIssue, setSelectedIssue] = useState("");
+  const [issueInput, setIssueInput] = useState("");
+  const [issueSuggestions, setIssueSuggestions] = useState<string[]>([]);
+  const [showIssueSuggestions, setShowIssueSuggestions] = useState(false);
   const [category, setCategory] = useState<string>("");
   const [image, setImage] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string>("");
@@ -31,6 +42,31 @@ export default function DeviceDiagnosis() {
     setCategory(device.category);
     setShowSuggestions(false);
     setResult(null);
+  };
+
+  const handleIssueChange = (value: string) => {
+    setIssueInput(value);
+    setResult(null);
+    if (value.trim()) {
+      const lower = value.toLowerCase();
+      setIssueSuggestions(ISSUE_SUGGESTIONS.filter(s => s.toLowerCase().includes(lower)));
+    } else {
+      setIssueSuggestions(ISSUE_SUGGESTIONS.slice(0, 6));
+    }
+    setShowIssueSuggestions(true);
+  };
+
+  const matchIssueToCategory = (input: string): string => {
+    const lower = input.toLowerCase();
+    if (lower.includes("battery") || lower.includes("drain")) return "Battery Replacement";
+    if (lower.includes("screen") || lower.includes("display") || lower.includes("crack")) return "Screen Damage";
+    if (lower.includes("charg") || lower.includes("port") || lower.includes("plug")) return "Charging Port Issue";
+    if (lower.includes("motherboard") || lower.includes("board") || lower.includes("logic")) return "Motherboard Issue";
+    if (lower.includes("camera") || lower.includes("lens")) return "Camera Issue";
+    if (lower.includes("speaker") || lower.includes("audio") || lower.includes("sound")) return "Speaker Issue";
+    if (lower.includes("water") || lower.includes("liquid") || lower.includes("wet")) return "Water Damage";
+    if (lower.includes("software") || lower.includes("update") || lower.includes("boot") || lower.includes("freeze")) return "Software Issue";
+    return "Other";
   };
 
   const validateFile = (file: File): boolean => {
@@ -58,11 +94,12 @@ export default function DeviceDiagnosis() {
   const removeImage = () => { setImage(null); setImagePreview(""); setImageError(""); };
 
   const runDiagnosis = () => {
-    if (!deviceInput.trim() || !selectedIssue) return;
+    if (!deviceInput.trim() || !issueInput.trim()) return;
     setAnalyzing(true);
     const cat = category || detectDeviceCategory(deviceInput);
+    const mappedIssue = matchIssueToCategory(issueInput);
     setTimeout(() => {
-      setResult(getRepairEstimate(cat, selectedIssue));
+      setResult(getRepairEstimate(cat, mappedIssue));
       setAnalyzing(false);
     }, 1500);
   };
@@ -117,14 +154,33 @@ export default function DeviceDiagnosis() {
               )}
             </div>
 
-            {/* Repair Issue */}
-            <div>
+            {/* Repair Issue - Free text with suggestions */}
+            <div className="relative">
               <label className="block text-sm font-medium text-foreground/80 mb-2">Repair Issue</label>
-              <select value={selectedIssue} onChange={(e) => { setSelectedIssue(e.target.value); setResult(null); }}
-                className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none">
-                <option value="">Select an issue</option>
-                {REPAIR_ISSUES.map(i => <option key={i} value={i}>{i}</option>)}
-              </select>
+              <div className="relative">
+                <Wrench className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <input
+                  value={issueInput}
+                  onChange={(e) => handleIssueChange(e.target.value)}
+                  onFocus={() => { setIssueSuggestions(issueInput.trim() ? ISSUE_SUGGESTIONS.filter(s => s.toLowerCase().includes(issueInput.toLowerCase())) : ISSUE_SUGGESTIONS.slice(0, 6)); setShowIssueSuggestions(true); }}
+                  onBlur={() => setTimeout(() => setShowIssueSuggestions(false), 200)}
+                  placeholder="Describe the issue (e.g., cracked screen, battery draining, charging port loose)"
+                  className="w-full pl-10 pr-4 py-3 bg-secondary/50 border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all"
+                />
+                {issueInput && (
+                  <button onClick={() => { setIssueInput(""); setResult(null); }} className="absolute right-3 top-1/2 -translate-y-1/2">
+                    <X className="w-4 h-4 text-muted-foreground hover:text-foreground" />
+                  </button>
+                )}
+              </div>
+              {showIssueSuggestions && issueSuggestions.length > 0 && (
+                <div className="absolute z-50 w-full mt-1 bg-card border border-border rounded-lg shadow-xl max-h-48 overflow-auto">
+                  {issueSuggestions.map((s, i) => (
+                    <button key={i} onMouseDown={() => { setIssueInput(s); setShowIssueSuggestions(false); setResult(null); }}
+                      className="w-full text-left px-4 py-2.5 hover:bg-secondary/50 text-sm text-foreground transition-colors">{s}</button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Image Upload */}
@@ -161,7 +217,7 @@ export default function DeviceDiagnosis() {
             </div>
 
             {/* Run Diagnosis */}
-            <button onClick={runDiagnosis} disabled={!deviceInput.trim() || !selectedIssue || analyzing}
+            <button onClick={runDiagnosis} disabled={!deviceInput.trim() || !issueInput.trim() || analyzing}
               className="w-full py-3.5 rounded-lg font-semibold text-primary-foreground transition-all disabled:opacity-40 disabled:cursor-not-allowed"
               style={{ background: "linear-gradient(135deg, hsl(174 100% 50%), hsl(145 100% 50%))" }}>
               {analyzing ? (
@@ -183,7 +239,7 @@ export default function DeviceDiagnosis() {
                     <div className="h-2 rounded-full transition-all duration-1000" style={{ width: `${result.repairProbability}%`, background: "linear-gradient(90deg, hsl(174 100% 50%), hsl(145 100% 50%))" }} />
                   </div>
                 </ResultCard>
-                <ResultCard icon={<DollarSign className="w-5 h-5" />} label="Estimated Cost" value={`$${result.minCost} – $${result.maxCost}`} sub={`Average: $${result.avgCost}`} color="text-primary" />
+                <ResultCard icon={<DollarSign className="w-5 h-5" />} label="Estimated Cost" value={`${format(result.minCost)} – ${format(result.maxCost)}`} sub={`Average: ${format(result.avgCost)}`} color="text-primary" />
                 <ResultCard icon={<Clock className="w-5 h-5" />} label="Estimated Time" value={result.estimatedTime} color="text-foreground" />
                 <ResultCard icon={<Wrench className="w-5 h-5" />} label="Difficulty" value={result.difficulty} color={result.difficulty === "Easy" ? "text-primary" : result.difficulty === "Expert" ? "text-destructive" : "text-overpriced"} />
               </div>
@@ -193,7 +249,7 @@ export default function DeviceDiagnosis() {
                   <div>
                     <p className="text-sm font-medium text-foreground">AI Recommendation</p>
                     <p className="text-sm text-muted-foreground mt-1">
-                      {result.repairProbability > 80 ? `This ${selectedIssue.toLowerCase()} for your ${deviceInput} has a high success rate. We recommend proceeding with the repair through a certified technician.`
+                      {result.repairProbability > 80 ? `This ${issueInput.toLowerCase()} for your ${deviceInput} has a high success rate. We recommend proceeding with the repair through a certified technician.`
                         : result.repairProbability > 50 ? `Repair is possible but may require specialist attention. Consider getting multiple quotes before proceeding.`
                         : `This repair has a lower success rate. Consider whether the repair cost justifies the investment versus replacement.`}
                     </p>

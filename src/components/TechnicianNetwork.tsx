@@ -1,8 +1,20 @@
-import { useState, useEffect } from "react";
-import { MapPin, Search, Star, Loader2, Navigation, Phone, Filter, ChevronDown } from "lucide-react";
+import { useState } from "react";
+import { MapPin, Search, Star, Loader2, Navigation, Filter, ChevronDown } from "lucide-react";
 import { REPAIR_SHOPS, getShopsByDistance, type RepairShop } from "@/data/repairShops";
+import { useCurrency } from "@/contexts/CurrencyContext";
+
+// Map shop price ranges (stored with local symbols) to USD ranges for conversion
+const SHOP_USD_PRICES: Record<string, { min: number; max: number }> = {
+  "1": { min: 50, max: 350 }, "2": { min: 40, max: 400 }, "3": { min: 60, max: 500 }, "4": { min: 45, max: 300 },
+  "5": { min: 6, max: 60 }, "6": { min: 5, max: 96 }, "7": { min: 7, max: 72 },
+  "8": { min: 43, max: 380 }, "9": { min: 54, max: 489 },
+  "10": { min: 33, max: 267 }, "11": { min: 27, max: 233 },
+  "12": { min: 38, max: 380 }, "13": { min: 44, max: 443 },
+  "14": { min: 33, max: 263 }, "15": { min: 30, max: 250 },
+};
 
 export default function TechnicianNetwork() {
+  const { format } = useCurrency();
   const [shops, setShops] = useState<(RepairShop & { distance: number })[]>([]);
   const [locationLabel, setLocationLabel] = useState("");
   const [searchInput, setSearchInput] = useState("");
@@ -29,19 +41,22 @@ export default function TechnicianNetwork() {
     "melbourne": { lat: -37.8136, lng: 144.9631, label: "Melbourne, Australia" },
   };
 
+  const getShopPriceRange = (shop: RepairShop) => {
+    const usd = SHOP_USD_PRICES[shop.id];
+    if (!usd) return shop.priceRange;
+    return `${format(usd.min)}–${format(usd.max)}`;
+  };
+
   const useMyLocation = () => {
     setLoading(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const sorted = getShopsByDistance(pos.coords.latitude, pos.coords.longitude);
-        setShops(sorted);
+        setShops(getShopsByDistance(pos.coords.latitude, pos.coords.longitude));
         setLocationLabel(`Lat ${pos.coords.latitude.toFixed(2)}, Lng ${pos.coords.longitude.toFixed(2)}`);
         setLoading(false);
       },
       () => {
-        // Fallback to a default
-        const sorted = getShopsByDistance(40.7128, -74.006);
-        setShops(sorted);
+        setShops(getShopsByDistance(40.7128, -74.006));
         setLocationLabel("New York, USA (default)");
         setLoading(false);
       }
@@ -55,13 +70,10 @@ export default function TechnicianNetwork() {
     const match = Object.entries(GEOCODE_LOCATIONS).find(([k]) => key.includes(k));
     setTimeout(() => {
       if (match) {
-        const sorted = getShopsByDistance(match[1].lat, match[1].lng);
-        setShops(sorted);
+        setShops(getShopsByDistance(match[1].lat, match[1].lng));
         setLocationLabel(match[1].label);
       } else {
-        // Default fallback
-        const sorted = getShopsByDistance(40.7128, -74.006);
-        setShops(sorted);
+        setShops(getShopsByDistance(40.7128, -74.006));
         setLocationLabel(`"${searchInput}" (showing nearest results)`);
       }
       setLoading(false);
@@ -99,7 +111,6 @@ export default function TechnicianNetwork() {
                 <button onClick={searchLocation} className="px-4 py-3 bg-secondary hover:bg-secondary/80 rounded-lg text-foreground font-medium transition-colors">Search</button>
               </div>
             </div>
-            {/* Filters */}
             <button onClick={() => setShowFilters(!showFilters)} className="flex items-center gap-1 mt-3 text-sm text-muted-foreground hover:text-foreground transition-colors">
               <Filter className="w-3.5 h-3.5" /> Filters <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showFilters ? "rotate-180" : ""}`} />
             </button>
@@ -157,7 +168,7 @@ export default function TechnicianNetwork() {
                       <div className="flex items-center gap-4 text-sm">
                         <span className="flex items-center gap-1 text-overpriced"><Star className="w-3.5 h-3.5 fill-current" /> {shop.rating} ({shop.reviewCount})</span>
                         <span className="text-muted-foreground">Success: {shop.successRate}%</span>
-                        <span className="text-muted-foreground">{shop.priceRange}</span>
+                        <span className="text-muted-foreground">{getShopPriceRange(shop)}</span>
                       </div>
                     </div>
                     <div className="flex sm:flex-col gap-2 sm:items-end">
