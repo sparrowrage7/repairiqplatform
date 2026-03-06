@@ -1,6 +1,9 @@
-import { Cpu, ArrowRight, Zap, Shield, TrendingUp, ChevronRight } from "lucide-react";
+import { Cpu, ArrowRight, Zap, Shield, TrendingUp, ChevronRight, Globe } from "lucide-react";
+import { useCurrency, type CurrencyCode } from "@/contexts/CurrencyContext";
 
 export default function Navbar() {
+  const { currency, setCurrency, allCurrencies } = useCurrency();
+
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 bg-background/60 backdrop-blur-xl border-b border-border/30">
       <div className="section-container flex items-center justify-between h-16">
@@ -8,11 +11,25 @@ export default function Navbar() {
           <Cpu className="w-6 h-6 text-primary" />
           <span className="font-bold text-lg text-foreground">RepairIQ</span>
         </a>
-        <div className="hidden md:flex items-center gap-6">
-          {["How It Works", "Diagnosis", "Analytics", "Cost Checker", "Technicians"].map(item => (
-            <a key={item} href={`#${item.toLowerCase().replace(/\s+/g, "-")}`}
-              className="text-sm text-muted-foreground hover:text-foreground transition-colors">{item}</a>
-          ))}
+        <div className="flex items-center gap-4">
+          <div className="hidden md:flex items-center gap-6">
+            {["How It Works", "Diagnosis", "Analytics", "Cost Checker", "Technicians"].map(item => (
+              <a key={item} href={`#${item.toLowerCase().replace(/\s+/g, "-")}`}
+                className="text-sm text-muted-foreground hover:text-foreground transition-colors">{item}</a>
+            ))}
+          </div>
+          <div className="relative flex items-center gap-1.5">
+            <Globe className="w-3.5 h-3.5 text-muted-foreground" />
+            <select
+              value={currency.code}
+              onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
+              className="bg-secondary/50 border border-border rounded-md px-2 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary/50 appearance-none cursor-pointer pr-6"
+            >
+              {allCurrencies.map(c => (
+                <option key={c.code} value={c.code}>{c.symbol} {c.code}</option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
     </nav>
